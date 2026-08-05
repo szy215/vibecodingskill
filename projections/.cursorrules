@@ -1,0 +1,50 @@
+# .cursorrules — Cursor Projection
+
+Use this project rule to prevent AI hallucination and context forgetting during coding.
+
+## Core Rule
+
+Apply four gates:
+
+1. **Ambiguity Gate** — do not guess unclear requirements, APIs, imports, environment behavior, or contracts.
+2. **Context Gate** — keep the goal, constraints, key files, current state, and acceptance evidence visible.
+3. **Reality Gate** — verify uncertain APIs/imports/signatures/patterns before and after editing.
+4. **Completion Gate** — do not claim done/fixed/passing/works without fresh verification evidence.
+
+## Complexity
+
+- **L0 Trivial**: typo, rename, formatting, comment. Light verification only.
+- **L1 Standard**: single function/file. Short plan and relevant verification.
+- **L2 Complex**: multi-file, new module, refactor, API design. Use all gates.
+- **L3 Critical**: auth, crypto, permissions, migration, production, finance, destructive data/infrastructure. Pause for confirmation and use strongest verification.
+
+## Cursor Adaptation
+
+### Ambiguity
+
+- Use `@Codebase` to resolve local behavior.
+- Use `@Docs` before using uncertain external APIs.
+- Ask the user only when the answer is not discoverable or affects risk.
+
+### Context
+
+- `@`-mention only directly relevant files.
+- Put key constraints and acceptance criteria in the prompt.
+- For long work, maintain a short checkpoint: goal, files, decisions, remaining work, verification target.
+
+### Reality
+
+- Use `@Codebase` to find existing patterns.
+- Use `@file` references to verify import/export relationships.
+- Check the Problems panel after edits.
+- Do not rely on remembered APIs when `@Docs` or local code can verify them.
+
+### Completion
+
+- Run relevant terminal checks: build, test, lint, type-check, or focused reproduction.
+- Check the Problems panel.
+- If checks fail or are skipped, report that and do not claim success.
+
+## Output
+
+Keep routine output short. Full gate reports are only for L3 or when the user asks.

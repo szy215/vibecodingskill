@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vibe Coding Skill - Cross-Agent Reliability Skill</title>
+  <meta name="description" content="A cross-agent coding reliability skill for preventing AI hallucination and context forgetting across Codex, Claude, Cursor, and Trae." />
+  <style>
+    :root {
+      --bg: #f7f8fb;
+      --ink: #16181d;
+      --muted: #5b6270;
+      --line: #d9dee8;
+      --panel: #ffffff;
+      --blue: #2563eb;
+      --cyan: #0891b2;
+      --green: #16803c;
+      --amber: #b7791f;
+      --red: #c2413b;
+      --purple: #6d5bd0;
+      --shadow: 0 18px 48px rgba(22, 24, 29, 0.10);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+    }
+
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .hero {
+      position: relative;
+      min-height: 88vh;
+      display: grid;
+      align-items: center;
+      overflow: hidden;
+      color: white;
+      background:
+        linear-gradient(90deg, rgba(10, 16, 32, 0.92), rgba(10, 16, 32, 0.70) 47%, rgba(10, 16, 32, 0.18)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1800' height='1100' viewBox='0 0 1800 1100'%3E%3Crect width='1800' height='1100' fill='%23151d2e'/%3E%3Cg opacity='0.95'%3E%3Crect x='890' y='120' width='650' height='780' rx='18' fill='%23202b42'/%3E%3Crect x='930' y='174' width='570' height='52' rx='8' fill='%23364b6c'/%3E%3Crect x='930' y='260' width='230' height='22' rx='6' fill='%232563eb'/%3E%3Crect x='1185' y='260' width='165' height='22' rx='6' fill='%230891b2'/%3E%3Crect x='930' y='314' width='520' height='18' rx='5' fill='%23a8b4c7'/%3E%3Crect x='930' y='354' width='470' height='18' rx='5' fill='%2378899f'/%3E%3Crect x='930' y='428' width='540' height='96' rx='12' fill='%231e7c43' opacity='0.92'/%3E%3Crect x='960' y='458' width='170' height='18' rx='5' fill='%23e8fff0'/%3E%3Crect x='960' y='492' width='380' height='12' rx='4' fill='%23b8efc7'/%3E%3Crect x='930' y='558' width='540' height='96' rx='12' fill='%23b7791f' opacity='0.92'/%3E%3Crect x='960' y='588' width='180' height='18' rx='5' fill='%23fff7df'/%3E%3Crect x='960' y='622' width='360' height='12' rx='4' fill='%23f4dc9c'/%3E%3Crect x='930' y='688' width='540' height='96' rx='12' fill='%232563eb' opacity='0.92'/%3E%3Crect x='960' y='718' width='190' height='18' rx='5' fill='%23eef5ff'/%3E%3Crect x='960' y='752' width='390' height='12' rx='4' fill='%23bfd5ff'/%3E%3C/g%3E%3Cg opacity='0.9'%3E%3Cpath d='M235 334 C430 180, 625 180, 820 334' fill='none' stroke='%23a8f0ff' stroke-width='10'/%3E%3Cpath d='M235 716 C430 870, 625 870, 820 716' fill='none' stroke='%23baf5cf' stroke-width='10'/%3E%3Ccircle cx='235' cy='334' r='34' fill='%232563eb'/%3E%3Ccircle cx='820' cy='334' r='34' fill='%230891b2'/%3E%3Ccircle cx='235' cy='716' r='34' fill='%2316803c'/%3E%3Ccircle cx='820' cy='716' r='34' fill='%23b7791f'/%3E%3Crect x='325' y='470' width='405' height='116' rx='16' fill='%23f8fafc'/%3E%3Crect x='356' y='502' width='175' height='18' rx='5' fill='%23202b42'/%3E%3Crect x='356' y='538' width='315' height='13' rx='4' fill='%2364778f'/%3E%3C/g%3E%3C/svg%3E") center / cover;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 120px;
+      background: linear-gradient(180deg, rgba(247, 248, 251, 0), var(--bg));
+    }
+
+    .wrap {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-content { max-width: 760px; padding: 72px 0 120px; }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.10);
+      color: #dbeafe;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(46px, 7vw, 88px);
+      line-height: 0.95;
+      letter-spacing: 0;
+    }
+
+    .hero p {
+      max-width: 680px;
+      margin: 28px 0 0;
+      color: #dbe4f2;
+      font-size: clamp(18px, 2.1vw, 23px);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 34px;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .button.primary { background: #ffffff; color: #111827; }
+    .button.secondary { border-color: rgba(255,255,255,0.36); color: white; background: rgba(255,255,255,0.08); }
+
+    section {
+      padding: 76px 0;
+    }
+
+    .section-head {
+      max-width: 780px;
+      margin-bottom: 34px;
+    }
+
+    .section-head h2 {
+      margin: 0 0 12px;
+      font-size: clamp(30px, 4vw, 48px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 18px;
+    }
+
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 24px;
+      box-shadow: 0 1px 0 rgba(22, 24, 29, 0.04);
+    }
+
+    .card h3 {
+      margin: 14px 0 8px;
+      font-size: 21px;
+      letter-spacing: 0;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .icon {
+      width: 42px;
+      height: 42px;
+      display: inline-grid;
+      place-items: center;
+      border-radius: 8px;
+      color: white;
+      font-weight: 900;
+      font-size: 20px;
+    }
+
+    .blue { background: var(--blue); }
+    .cyan { background: var(--cyan); }
+    .green { background: var(--green); }
+    .amber { background: var(--amber); }
+    .red { background: var(--red); }
+    .purple { background: var(--purple); }
+
+    .band {
+      background: #ffffff;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .flow-step {
+      min-height: 144px;
+      border: 1px solid var(--line);
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .flow-step strong {
+      display: block;
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+
+    .flow-step span { color: var(--muted); }
+
+    .arrow {
+      color: var(--muted);
+      font-size: 28px;
+      font-weight: 900;
+    }
+
+    .matrix {
+      overflow-x: auto;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+    }
+
+    th, td {
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eef3fb;
+      color: #263145;
+      font-size: 14px;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    code, pre {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    pre {
+      margin: 0;
+      overflow-x: auto;
+      padding: 18px;
+      border-radius: 8px;
+      color: #e5edf8;
+      background: #101827;
+      border: 1px solid #26334a;
+    }
+
+    .agent {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .agent-badge {
+      flex: 0 0 52px;
+      width: 52px;
+      height: 52px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-weight: 900;
+      font-size: 18px;
+    }
+
+    .callout {
+      background: #eef6ff;
+      border: 1px solid #bfd7ff;
+      border-left: 5px solid var(--blue);
+      border-radius: 8px;
+      padding: 20px;
+      color: #243752;
+    }
+
+    .tree {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .diagram {
+      min-height: 380px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .node {
+      position: absolute;
+      min-width: 150px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      color: white;
+      font-weight: 800;
+      text-align: center;
+      box-shadow: 0 12px 28px rgba(22,24,29,0.16);
+    }
+
+    .n-core { left: 50%; top: 42%; transform: translate(-50%, -50%); background: var(--ink); }
+    .n-codex { left: 7%; top: 13%; background: var(--blue); }
+    .n-claude { right: 7%; top: 13%; background: var(--purple); }
+    .n-cursor { left: 7%; bottom: 15%; background: var(--cyan); }
+    .n-trae { right: 7%; bottom: 15%; background: var(--green); }
+
+    .line {
+      position: absolute;
+      height: 2px;
+      background: var(--line);
+      transform-origin: left center;
+    }
+
+    .l1 { width: 230px; left: 205px; top: 92px; transform: rotate(25deg); }
+    .l2 { width: 230px; right: 205px; top: 92px; transform: rotate(155deg); }
+    .l3 { width: 230px; left: 205px; bottom: 112px; transform: rotate(-25deg); }
+    .l4 { width: 230px; right: 205px; bottom: 112px; transform: rotate(205deg); }
+
+    footer {
+      padding: 42px 0 60px;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+    }
+
+    @media (max-width: 900px) {
+      .grid.two, .grid.three, .grid.four, .tree { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .arrow { transform: rotate(90deg); text-align: center; }
+      .hero { min-height: auto; }
+      .hero-content { padding: 72px 0 98px; }
+      .diagram { min-height: 520px; }
+      .node { position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none; margin: 14px auto; }
+      .line { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap hero-content">
+      <div class="eyebrow">Cross-Agent Reliability Skill</div>
+      <h1>Vibe Coding Skill</h1>
+      <p>一套面向 Codex、Claude、Cursor、Trae 的编码可靠性 Skill，专门压住两个 AI 失败模式：幻觉和遗忘。</p>
+      <div class="hero-actions">
+        <a class="button primary" href="#install">查看安装</a>
+        <a class="button secondary" href="#gates">了解四道门控</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>只解决两个问题</h2>
+          <p>这个项目不是通用软件工程方法论。它只服务于防幻觉和防遗忘，其他规则都必须直接支撑这两个目标。</p>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <div class="icon red">!</div>
+            <h3>防幻觉</h3>
+            <p>阻止 Agent 编造 API、import、函数签名、框架行为和完成声明。核心动作是编辑前查证，编辑后核查，完成前验证。</p>
+          </article>
+          <article class="card">
+            <div class="icon amber">↺</div>
+            <h3>防遗忘</h3>
+            <p>阻止 Agent 在长任务中丢掉目标、约束、关键文件、当前状态和验收标准。核心动作是任务锚点、上下文选择和 checkpoint。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="gates" class="band">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>四道可靠性门控</h2>
+          <p>Skill 被调用后，不要求 Agent 表演固定六步流程，而是按任务风险启用必要门控。</p>
+        </div>
+        <div class="grid four">
+          <article class="card">
+            <div class="icon blue">?</div>
+            <h3>Ambiguity Gate</h3>
+            <p>需求、API、环境或契约不明确时，不默默猜。能从代码和文档查到就先查，查不到且影响结果时再问。</p>
+          </article>
+          <article class="card">
+            <div class="icon cyan">A</div>
+            <h3>Context Gate</h3>
+            <p>保留任务锚点：目标、硬约束、关键文件、当前状态和验收标准。长任务中定期压缩状态。</p>
+          </article>
+          <article class="card">
+            <div class="icon green">✓</div>
+            <h3>Reality Gate</h3>
+            <p>写代码前验证不确定事实；写完后重新读取变更，核查 import、签名、类型和声明。</p>
+          </article>
+          <article class="card">
+            <div class="icon purple">■</div>
+            <h3>Completion Gate</h3>
+            <p>没有最后一次修改后的新鲜证据，不说 done、fixed、passing 或 works。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>调用机理</h2>
+          <p>核心只有一份，四个 Agent 通过自己的 projection 入口加载同一套规则。</p>
+        </div>
+        <div class="tree">
+          <div class="diagram" aria-label="Projection architecture diagram">
+            <div class="line l1"></div>
+            <div class="line l2"></div>
+            <div class="line l3"></div>
+            <div class="line l4"></div>
+            <div class="node n-codex">Codex<br>AGENTS.md</div>
+            <div class="node n-claude">Claude<br>CLAUDE.md</div>
+            <div class="node n-core">SKILL.md<br>Core Gates</div>
+            <div class="node n-cursor">Cursor<br>.cursorrules</div>
+            <div class="node n-trae">Trae<br>TRAE.md</div>
+          </div>
+          <div class="card">
+            <h3>为什么需要 projection</h3>
+            <p>不同 Agent 的规则加载位置不同。Codex 读项目根 `AGENTS.md`，Claude 读 `CLAUDE.md`，Cursor 读 `.cursorrules`，Trae 读自己的入口或 skill 目录。`projections/` 负责把同一个核心协议翻译成各 Agent 能执行的形式。</p>
+            <br />
+            <pre><code>Agent reads project-root entry
+  -> entry points to vibecodingskill/SKILL.md
+  -> core gates are loaded
+  -> agent uses its own tools to enforce them</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>按风险启用，不制造仪式感</h2>
+          <p>L0-L3 复杂度分级让小任务保持轻量，让高风险任务获得足够验证。</p>
+        </div>
+        <div class="matrix">
+          <table>
+            <thead>
+              <tr>
+                <th>等级</th>
+                <th>典型任务</th>
+                <th>启用门控</th>
+                <th>输出风格</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>L0 Trivial</strong></td>
+                <td>拼写、格式、注释、无行为重命名</td>
+                <td>轻量 Completion Gate</td>
+                <td>通常不输出流程</td>
+              </tr>
+              <tr>
+                <td><strong>L1 Standard</strong></td>
+                <td>单函数、单文件、小 bug fix</td>
+                <td>Ambiguity + Completion；API 不确定时加 Reality</td>
+                <td>一句计划 + 验证摘要</td>
+              </tr>
+              <tr>
+                <td><strong>L2 Complex</strong></td>
+                <td>多文件、新模块、API 设计、重构</td>
+                <td>Ambiguity + Context + Reality + Completion</td>
+                <td>简短计划、关键证据、验证摘要</td>
+              </tr>
+              <tr>
+                <td><strong>L3 Critical</strong></td>
+                <td>auth、crypto、权限、迁移、生产、金融、破坏性操作</td>
+                <td>全部门控 + 用户确认 + 可用时独立 review</td>
+                <td>风险、证据、验证和未验证事项全部说明</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>安装到项目</h2>
+          <p>Agent 不会自动读取 `projections/` 模板。安装脚本会把入口文件放到目标项目根目录，也会复制核心 skill。</p>
+        </div>
+        <div class="grid two">
+          <div>
+            <pre><code>powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\install-projections.ps1 `
+  -Target C:\path\to\project `
+  -Agent all</code></pre>
+          </div>
+          <div class="card">
+            <h3>安装后目标项目会出现</h3>
+            <pre><code>target-project/
+├── AGENTS.md
+├── CLAUDE.md
+├── .cursorrules
+├── TRAE.md
+└── vibecodingskill/
+    ├── SKILL.md
+    ├── core/
+    ├── context/
+    └── triggers/</code></pre>
+          </div>
+        </div>
+        <div class="callout" style="margin-top: 18px;">
+          可以用 <code>-Agent codex</code>、<code>-Agent claude</code>、<code>-Agent cursor</code> 或 <code>-Agent trae</code> 只安装一个入口。已有安装需要刷新时加 <code>-Force</code>。
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>四个 Agent 如何落地</h2>
+          <p>核心 gate 一样，但每个 Agent 用自己的能力执行。</p>
+        </div>
+        <div class="grid two">
+          <article class="card agent">
+            <div class="agent-badge blue">Cx</div>
+            <div>
+              <h3>Codex</h3>
+              <p>通过 `AGENTS.md` 激活。用 `rg`、文件读取、终端命令和测试输出落实 Reality Gate 与 Completion Gate。</p>
+            </div>
+          </article>
+          <article class="card agent">
+            <div class="agent-badge purple">Cl</div>
+            <div>
+              <h3>Claude</h3>
+              <p>通过 `CLAUDE.md` 激活。适合长上下文、项目记忆和更显式的思考，但仍保持输出克制。</p>
+            </div>
+          </article>
+          <article class="card agent">
+            <div class="agent-badge cyan">Cu</div>
+            <div>
+              <h3>Cursor</h3>
+              <p>通过 `.cursorrules` 激活。用 `@Codebase`、`@Docs`、文件引用和 Problems 面板核查现实。</p>
+            </div>
+          </article>
+          <article class="card agent">
+            <div class="agent-badge green">Tr</div>
+            <div>
+              <h3>Trae</h3>
+              <p>通过 `TRAE.md` 或 skill 目录激活。映射到 `Read`、`SearchCodebase`、`Grep`、`GetDiagnostics`、`RunCommand` 和 `TodoWrite`。</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>调试时的强规则</h2>
+          <p>遇到 bug、失败测试、构建错误或运行时异常时，普通编辑流程让位给系统化调试。</p>
+        </div>
+        <div class="flow">
+          <div class="flow-step">
+            <strong>Reproduce</strong>
+            <span>先复现或拿到替代证据，不凭感觉修。</span>
+          </div>
+          <div class="arrow">→</div>
+          <div class="flow-step">
+            <strong>Isolate</strong>
+            <span>缩小到最小根因：文件、函数、条件或数据形状。</span>
+          </div>
+          <div class="arrow">→</div>
+          <div class="flow-step">
+            <strong>Fix + Verify</strong>
+            <span>最小修复，并用原始复现、测试或检查命令证明。</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <strong>Vibe Coding Skill</strong>
+      <div>Core principle: reduce hallucination and forgetting across coding agents.</div>
+    </div>
+  </footer>
+</body>
+</html>
